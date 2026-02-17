@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asistente Visual Web</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .video-container {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+        
+        .video-wrapper {
+            position: relative;
+            width: 100%;
+            padding-bottom: 56.25%; /* 16:9 */
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        
+        #videoFeed {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 15px 40px;
+            font-size: 1.2em;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        #detectarBtn {
+            background: #4CAF50;
+            color: white;
+        }
+        
+        #detectarBtn:hover {
+            background: #45a049;
+            transform: scale(1.05);
+        }
+        
+        #detectarBtn:active {
+            transform: scale(0.95);
+        }
+        
+        .camera-selector {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        .camera-selector h3 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .camera-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .camera-btn {
+            padding: 10px 20px;
+            background: #f0f0f0;
+            color: #333;
+            border-radius: 25px;
+            font-size: 0.9em;
+        }
+        
+        .camera-btn.active {
+            background: #4CAF50;
+            color: white;
+        }
+        
+        .camera-btn:hover {
+            background: #ddd;
+        }
+        
+        .camera-btn.active:hover {
+            background: #45a049;
+        }
+        
+        .results {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        #resultados {
+            min-height: 100px;
+            background: #f9f9f9;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 10px;
+            font-size: 1.2em;
+        }
+        
+        .object-badge {
+            display: inline-block;
+            background: #4CAF50;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            margin: 5px;
+            font-size: 0.9em;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        
+        .status {
+            text-align: center;
+            color: white;
+            margin-top: 20px;
+            font-size: 1.1em;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #4CAF50;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .error {
+            color: #ff4444;
+            font-weight: bold;
+        }
+        
+        .success {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Asistente Visual por Voz</h1>
+        
+        <div class="video-container">
+            <div class="video-wrapper">
+                <img id="videoFeed" src="{{ url_for('video_feed') }}" alt="Video en vivo">
+            </div>
+        </div>
+        
+        <div class="camera-selector">
+            <h3>📷 Seleccionar Cámara</h3>
+            <div id="cameraButtons" class="camera-buttons">
+                <!-- Se llenará con JavaScript -->
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button id="detectarBtn">
+                🎯 DETECTAR OBJETOS
+            </button>
+        </div>
+        
+        <div class="results">
+            <h3>🔍 Resultados:</h3>
+            <div id="resultados">
+                Presiona el botón o di "detecta" para analizar lo que muestras
+            </div>
+        </div>
+        
+        <div class="status" id="status">
+            ✅ Sistema listo
+        </div>
+    </div>
+
+    <script>
+        // Elementos del DOM
+        const detectarBtn = document.getElementById('detectarBtn');
+        const resultadosDiv = document.getElementById('resultados');
+        const statusDiv = document.getElementById('status');
+        const cameraButtons = document.getElementById('cameraButtons');
+        const videoFeed = document.getElementById('videoFeed');
+
+        // Variables globales
+        let reconocimientoVoz = null;
+        let estaEscuchando = false;
+
+        // ================= FUNCIONES DE CÁMARA =================
+        async function listarCamaras() {
+            try {
+                const response = await fetch('/listar_camaras');
+                const data = await response.json();
+                
+                cameraButtons.innerHTML = '';
+                data.camaras.forEach(cam => {
+                    const btn = document.createElement('button');
+                    btn.className = `camera-btn ${cam.indice === data.actual ? 'active' : ''}`;
+                    btn.textContent = `${cam.tipo} ${cam.indice}`;
+                    
+                    if (cam.disponible) {
+                        btn.onclick = () => cambiarCamara(cam.indice);
+                    } else {
+                        btn.style.opacity = '0.5';
+                        btn.style.cursor = 'not-allowed';
+                        btn.title = 'Cámara no disponible';
+                    }
+                    
+                    cameraButtons.appendChild(btn);
+                });
+            } catch (error) {
+                console.error('Error listando cámaras:', error);
+            }
+        }
+
+        async function cambiarCamara(indice) {
+            statusDiv.innerHTML = '🔄 Cambiando cámara...';
+            statusDiv.className = 'status';
+            
+            try {
+                const response = await fetch(`/cambiar_camara/${indice}`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    statusDiv.innerHTML = `✅ ${data.mensaje}`;
+                    statusDiv.className = 'status success';
+                    await listarCamaras();
+                    
+                    // Recargar video feed
+                    videoFeed.src = '/video_feed?' + new Date().getTime();
+                } else {
+                    statusDiv.innerHTML = `❌ ${data.mensaje}`;
+                    statusDiv.className = 'status error';
+                }
+            } catch (error) {
+                statusDiv.innerHTML = '❌ Error cambiando cámara';
+                statusDiv.className = 'status error';
+            }
+        }
+
+        // ================= FUNCIÓN DE DETECCIÓN =================
+        async function detectar() {
+            statusDiv.innerHTML = '🔄 Analizando imagen...';
+            resultadosDiv.innerHTML = '<div class="loading"></div> Procesando...';
+            
+            try {
+                const response = await fetch('/detectar', {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    let html = '';
+                    
+                    if (data.objetos_unicos.length > 0) {
+                        html += '<p style="margin-bottom: 10px;"><strong>✅ Objetos detectados:</strong></p>';
+                        html += '<div>';
+                        data.objetos_unicos.forEach(obj => {
+                            html += `<span class="object-badge">${obj}</span>`;
+                        });
+                        html += '</div>';
+                        html += `<p style="margin-top: 15px;"><strong>🎤 Mensaje:</strong> ${data.mensaje}</p>`;
+                    } else {
+                        html = '<p class="error">❌ No se detectaron objetos conocidos</p>';
+                    }
+                    
+                    resultadosDiv.innerHTML = html;
+                    statusDiv.innerHTML = '✅ Detección completada';
+                    
+                    // Reproducir sonido de confirmación
+                    const audio = new Audio('data:audio/wav;base64,//uQRAAAAWMSLwUIYAAsYkXgoQwAEaYLWfkWgAI0wWs/ItAAAGDgYtAgAyN+QWaAAihwMWm4G8QQRDiMcCB//H0c');
+                    audio.play().catch(e => console.log('Audio no disponible'));
+                    
+                } else {
+                    resultadosDiv.innerHTML = `<p class="error">❌ Error: ${data.error || 'Desconocido'}</p>`;
+                    statusDiv.innerHTML = '❌ Error en detección';
+                }
+            } catch (error) {
+                resultadosDiv.innerHTML = `<p class="error">❌ Error de conexión: ${error.message}</p>`;
+                statusDiv.innerHTML = '❌ Error de red';
+            }
+        }
+
+        // ================= RECONOCIMIENTO DE VOZ =================
+        function iniciarReconocimientoVoz() {
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                console.log('Reconocimiento de voz no soportado');
+                return;
+            }
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            reconocimientoVoz = new SpeechRecognition();
+            reconocimientoVoz.lang = 'es-ES';
+            reconocimientoVoz.continuous = true;
+            reconocimientoVoz.interimResults = false;
+
+            reconocimientoVoz.onstart = () => {
+                estaEscuchando = true;
+                statusDiv.innerHTML = '🎤 Escuchando... Di "detecta"';
+                console.log('Voz: iniciado');
+            };
+
+            reconocimientoVoz.onend = () => {
+                estaEscuchando = false;
+                statusDiv.innerHTML = '✅ Sistema listo';
+                console.log('Voz: detenido, reiniciando...');
+                // Reiniciar si no está escuchando
+                setTimeout(() => {
+                    if (!estaEscuchando) {
+                        try {
+                            reconocimientoVoz.start();
+                        } catch (e) {
+                            console.log('Error reiniciando voz:', e);
+                        }
+                    }
+                }, 1000);
+            };
+
+            reconocimientoVoz.onerror = (event) => {
+                console.error('Error de voz:', event.error);
+                if (event.error === 'not-allowed') {
+                    statusDiv.innerHTML = '❌ Permiso de micrófono denegado';
+                }
+            };
+
+            reconocimientoVoz.onresult = (event) => {
+                const transcript = event.results[event.results.length-1][0].transcript.toLowerCase();
+                console.log('📝 Reconocido:', transcript);
+                
+                if (transcript.includes('detecta')) {
+                    statusDiv.innerHTML = '🎯 ¡Comando detectado!';
+                    detectar();
+                }
+            };
+
+            try {
+                reconocimientoVoz.start();
+            } catch (e) {
+                console.log('Error iniciando voz:', e);
+            }
+        }
+
+        // ================= EVENTOS =================
+        detectarBtn.addEventListener('click', detectar);
+
+        // Atajo de teclado
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'd' || e.key === 'D') {
+                detectar();
+            }
+        });
+
+        // ================= INICIALIZACIÓN =================
+        async function init() {
+            await listarCamaras();
+            iniciarReconocimientoVoz();
+            
+            // Verificar estado cada 30 segundos
+            setInterval(async () => {
+                try {
+                    const response = await fetch('/listar_camaras');
+                    if (response.ok) {
+                        console.log('Sistema OK');
+                    }
+                } catch (e) {
+                    console.log('Error de conexión:', e);
+                }
+            }, 30000);
+        }
+
+        init();
+    </script>
+</body>
+</html>
